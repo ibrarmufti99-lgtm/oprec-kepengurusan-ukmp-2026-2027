@@ -1166,11 +1166,31 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-      // Populate 17 position options in Step 2 dropdowns
-      document.querySelectorAll('.pos-select').forEach(sel => {
-        sel.innerHTML = '<option value="">Pilih Posisi Kepengurusan</option>' +
-          POSITIONS.map(p => `<option value="${p}">${p}</option>`).join('');
+      // Populate & sync 17 position options so Pilihan 1, 2, 3 cannot be duplicates
+      const posSelects = ['selPil1', 'selPil2', 'selPil3'].map(id => document.getElementById(id));
+
+      function syncPositionDropdowns(changedEl) {
+        const vals = posSelects.map(el => el.value);
+        posSelects.forEach((sel, idx) => {
+          const currentVal = sel.value;
+          const takenByOthers = new Set(vals.filter((v, j) => j !== idx && v !== ''));
+          sel.innerHTML = '<option value="">Pilih Posisi Kepengurusan</option>' +
+            POSITIONS.map(pos => {
+              const isTaken = takenByOthers.has(pos);
+              return `<option value="${pos}" ${isTaken ? 'disabled' : ''}>${pos}${isTaken ? ' (Sudah dipilih)' : ''}</option>`;
+            }).join('');
+          if (currentVal && !takenByOthers.has(currentVal)) {
+            sel.value = currentVal;
+          } else if (currentVal && takenByOthers.has(currentVal) && sel !== changedEl) {
+            sel.value = '';
+          }
+        });
+      }
+
+      posSelects.forEach(sel => {
+        sel.addEventListener('change', () => syncPositionDropdowns(sel));
       });
+      syncPositionDropdowns(null);
 
       document.getElementById('inpScriptUrl').value = state.scriptUrl || '';
 
@@ -1227,6 +1247,13 @@
       // Step 2 Submit -> Checkpoint 2 -> Step 3 (Quiz)
       document.getElementById('formStep2').addEventListener('submit', e => {
         e.preventDefault();
+        const p1 = document.getElementById('selPil1').value;
+        const p2 = document.getElementById('selPil2').value;
+        const p3 = document.getElementById('selPil3').value;
+        if (!p1 || !p2 || !p3 || new Set([p1, p2, p3]).size !== 3) {
+          showToast('Pilihan 1, 2, dan 3 harus berbeda satu sama lain.');
+          return;
+        }
         state.choices = {
           pilihan1: document.getElementById('selPil1').value,
           alasan1: document.getElementById('inpAlasan1').value.trim(),
