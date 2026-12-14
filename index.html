@@ -716,6 +716,7 @@
 
     const state = {
       mode: 'applicant',
+      currentStep: 1,
       adminUnlocked: false,
       adminPin: '',
       currentTab: 'overview',
@@ -734,6 +735,41 @@
       const savedUrl = localStorage.getItem('ukmp_gas_url');
       if (savedUrl && !CONFIG.APPS_SCRIPT_URL) state.scriptUrl = savedUrl;
     } catch (e) {}
+
+    const DRAFT_KEY = 'ukmp_oprec_draft_v1';
+
+    function saveDraft() {
+      try {
+        const draft = {
+          currentStep: state.currentStep,
+          sessionId: state.sessionId,
+          identity: {
+            nama: document.getElementById('inpNama').value,
+            noPa: document.getElementById('inpNoPa').value,
+            angkatan: document.getElementById('inpAngkatan').value,
+            prodi: document.getElementById('inpProdi').value,
+            wa: document.getElementById('inpWa').value,
+            pengalaman: document.getElementById('inpPengalaman').value
+          },
+          choices: {
+            pilihan1: document.getElementById('selPil1').value,
+            alasan1: document.getElementById('inpAlasan1').value,
+            pilihan2: document.getElementById('selPil2').value,
+            alasan2: document.getElementById('inpAlasan2').value,
+            pilihan3: document.getElementById('selPil3').value,
+            alasan3: document.getElementById('inpAlasan3').value
+          },
+          currentQ: state.currentQ,
+          answers: state.answers,
+          optionOrders: state.optionOrders
+        };
+        localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+      } catch (e) {}
+    }
+
+    function clearDraft() {
+      try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+    }
 
     function getTimestamp() {
       const now = new Date();
@@ -829,6 +865,7 @@
         `;
         btn.addEventListener('click', () => {
           state.answers[state.currentQ] = origIdx;
+          saveDraft();
           renderQuestion();
         });
         container.appendChild(btn);
@@ -884,6 +921,7 @@
         }
       }
 
+      clearDraft();
       document.getElementById('stepIndicator').classList.add('hidden');
       document.getElementById('step3').classList.add('hidden');
       document.getElementById('stepDone').classList.remove('hidden');
@@ -1217,7 +1255,63 @@
         }
       });
       window.addEventListener('hashchange', () => {
-        if (window.location.hash === '#admin') openAdminView();
+        // Auto-save semua input Langkah 1 & 2 saat diketik/dipilih
+      ['inpNama', 'inpNoPa', 'inpAngkatan', 'inpProdi', 'inpWa', 'inpPengalaman',
+       'selPil1', 'inpAlasan1', 'selPil2', 'inpAlasan2', 'selPil3', 'inpAlasan3'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.addEventListener('input', saveDraft);
+          el.addEventListener('change', saveDraft);
+        }
+      });
+
+      // Pulihkan progres tersimpan jika ada
+      try {
+        const rawDraft = localStorage.getItem(DRAFT_KEY);
+        if (rawDraft) {
+          const d = JSON.parse(rawDraft);
+          if (d && d.identity) {
+            document.getElementById('inpNama').value = d.identity.nama || '';
+            document.getElementById('inpNoPa').value = d.identity.noPa || '';
+            document.getElementById('inpAngkatan').value = d.identity.angkatan || '';
+            document.getElementById('inpProdi').value = d.identity.prodi || '';
+            document.getElementById('inpWa').value = d.identity.wa || '';
+            document.getElementById('inpPengalaman').value = d.identity.pengalaman || '';
+            state.identity = d.identity;
+          }
+          if (d && d.choices) {
+            document.getElementById('selPil1').value = d.choices.pilihan1 || '';
+            document.getElementById('inpAlasan1').value = d.choices.alasan1 || '';
+            document.getElementById('selPil2').value = d.choices.pilihan2 || '';
+            document.getElementById('inpAlasan2').value = d.choices.alasan2 || '';
+            document.getElementById('selPil3').value = d.choices.pilihan3 || '';
+            document.getElementById('inpAlasan3').value = d.choices.alasan3 || '';
+            syncPositionDropdowns(null);
+            state.choices = d.choices;
+          }
+          if (d && d.sessionId) state.sessionId = d.sessionId;
+          if (d && Array.isArray(d.answers) && d.answers.length === QUESTIONS.length) state.answers = d.answers;
+          if (d && Array.isArray(d.optionOrders) && d.optionOrders.length === QUESTIONS.length) state.optionOrders = d.optionOrders;
+          if (d && typeof d.currentQ === 'number') state.currentQ = Math.max(0, Math.min(QUESTIONS.length - 1, d.currentQ));
+
+          if (d && d.currentStep === 2) {
+            state.currentStep = 2;
+            document.getElementById('step1').classList.add('hidden');
+            document.getElementById('step2').classList.remove('hidden');
+            setStepIndicator(2);
+            showToast('Progres pengisian sebelumnya dipulihkan otomatis.');
+          } else if (d && d.currentStep === 3) {
+            state.currentStep = 3;
+            document.getElementById('step1').classList.add('hidden');
+            document.getElementById('step3').classList.remove('hidden');
+            setStepIndicator(3);
+            renderQuestion();
+            showToast('Progres tes sebelumnya dipulihkan otomatis.');
+          }
+        }
+      } catch (e) {}
+
+      if (window.location.hash === '#admin') openAdminView();
       });
 
       // Step 1 Submit -> Checkpoint 1 -> Step 2
@@ -1234,14 +1328,18 @@
         sendProgressCheckpoint('Langkah 1/3 Selesai', 'Sudah isi Data Diri, lanjut ke Pilihan Posisi');
         document.getElementById('step1').classList.add('hidden');
         document.getElementById('step2').classList.remove('hidden');
+        state.currentStep = 2;
         setStepIndicator(2);
+        saveDraft();
         window.scrollTo({ top: 0, behavior: 'smooth' });
       });
 
       document.getElementById('btnBackTo1').addEventListener('click', () => {
         document.getElementById('step2').classList.add('hidden');
         document.getElementById('step1').classList.remove('hidden');
+        state.currentStep = 1;
         setStepIndicator(1);
+        saveDraft();
       });
 
       // Step 2 Submit -> Checkpoint 2 -> Step 3 (Quiz)
@@ -1263,12 +1361,14 @@
           alasan3: document.getElementById('inpAlasan3').value.trim()
         };
         sendProgressCheckpoint('Langkah 2/3 Selesai', 'Sudah isi Pilihan Posisi, mulai Tes Gaya Kerja');
-        state.answers = new Array(QUESTIONS.length).fill(null);
-        state.optionOrders = QUESTIONS.map(q => shuffleIndices(q.options.length));
-        state.currentQ = 0;
+        if (!Array.isArray(state.optionOrders) || state.optionOrders.length !== QUESTIONS.length) {
+          state.optionOrders = QUESTIONS.map(q => shuffleIndices(q.options.length));
+        }
         document.getElementById('step2').classList.add('hidden');
         document.getElementById('step3').classList.remove('hidden');
+        state.currentStep = 3;
         setStepIndicator(3);
+        saveDraft();
         renderQuestion();
         window.scrollTo({ top: 0, behavior: 'smooth' });
       });
@@ -1276,6 +1376,7 @@
       document.getElementById('btnPrevQ').addEventListener('click', () => {
         if (state.currentQ > 0) {
           state.currentQ -= 1;
+          saveDraft();
           renderQuestion();
         }
       });
@@ -1288,6 +1389,7 @@
         }
         if (state.currentQ < QUESTIONS.length - 1) {
           state.currentQ = nextIdx;
+          saveDraft();
           renderQuestion();
         } else {
           submitAll();
