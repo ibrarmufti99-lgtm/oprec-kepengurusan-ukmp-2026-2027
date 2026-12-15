@@ -1255,63 +1255,7 @@
         }
       });
       window.addEventListener('hashchange', () => {
-        // Auto-save semua input Langkah 1 & 2 saat diketik/dipilih
-      ['inpNama', 'inpNoPa', 'inpAngkatan', 'inpProdi', 'inpWa', 'inpPengalaman',
-       'selPil1', 'inpAlasan1', 'selPil2', 'inpAlasan2', 'selPil3', 'inpAlasan3'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) {
-          el.addEventListener('input', saveDraft);
-          el.addEventListener('change', saveDraft);
-        }
-      });
-
-      // Pulihkan progres tersimpan jika ada
-      try {
-        const rawDraft = localStorage.getItem(DRAFT_KEY);
-        if (rawDraft) {
-          const d = JSON.parse(rawDraft);
-          if (d && d.identity) {
-            document.getElementById('inpNama').value = d.identity.nama || '';
-            document.getElementById('inpNoPa').value = d.identity.noPa || '';
-            document.getElementById('inpAngkatan').value = d.identity.angkatan || '';
-            document.getElementById('inpProdi').value = d.identity.prodi || '';
-            document.getElementById('inpWa').value = d.identity.wa || '';
-            document.getElementById('inpPengalaman').value = d.identity.pengalaman || '';
-            state.identity = d.identity;
-          }
-          if (d && d.choices) {
-            document.getElementById('selPil1').value = d.choices.pilihan1 || '';
-            document.getElementById('inpAlasan1').value = d.choices.alasan1 || '';
-            document.getElementById('selPil2').value = d.choices.pilihan2 || '';
-            document.getElementById('inpAlasan2').value = d.choices.alasan2 || '';
-            document.getElementById('selPil3').value = d.choices.pilihan3 || '';
-            document.getElementById('inpAlasan3').value = d.choices.alasan3 || '';
-            syncPositionDropdowns(null);
-            state.choices = d.choices;
-          }
-          if (d && d.sessionId) state.sessionId = d.sessionId;
-          if (d && Array.isArray(d.answers) && d.answers.length === QUESTIONS.length) state.answers = d.answers;
-          if (d && Array.isArray(d.optionOrders) && d.optionOrders.length === QUESTIONS.length) state.optionOrders = d.optionOrders;
-          if (d && typeof d.currentQ === 'number') state.currentQ = Math.max(0, Math.min(QUESTIONS.length - 1, d.currentQ));
-
-          if (d && d.currentStep === 2) {
-            state.currentStep = 2;
-            document.getElementById('step1').classList.add('hidden');
-            document.getElementById('step2').classList.remove('hidden');
-            setStepIndicator(2);
-            showToast('Progres pengisian sebelumnya dipulihkan otomatis.');
-          } else if (d && d.currentStep === 3) {
-            state.currentStep = 3;
-            document.getElementById('step1').classList.add('hidden');
-            document.getElementById('step3').classList.remove('hidden');
-            setStepIndicator(3);
-            renderQuestion();
-            showToast('Progres tes sebelumnya dipulihkan otomatis.');
-          }
-        }
-      } catch (e) {}
-
-      if (window.location.hash === '#admin') openAdminView();
+        if (window.location.hash === '#admin') openAdminView();
       });
 
       // Step 1 Submit -> Checkpoint 1 -> Step 2
@@ -1465,6 +1409,64 @@
         showToast(url ? 'URL Google Sheets disimpan!' : 'URL dikosongkan.');
         loadAdminData();
       });
+
+      // Auto-save semua input Langkah 1 & 2 saat diketik/dipilih
+      ['inpNama', 'inpNoPa', 'inpAngkatan', 'inpProdi', 'inpWa', 'inpPengalaman',
+       'selPil1', 'inpAlasan1', 'selPil2', 'inpAlasan2', 'selPil3', 'inpAlasan3'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.addEventListener('input', saveDraft);
+          el.addEventListener('change', saveDraft);
+        }
+      });
+      window.addEventListener('beforeunload', saveDraft);
+      window.addEventListener('pagehide', saveDraft);
+
+      // Pulihkan progres tersimpan saat halaman dibuka/di-refresh
+      try {
+        const rawDraft = localStorage.getItem(DRAFT_KEY);
+        if (rawDraft) {
+          const d = JSON.parse(rawDraft);
+          if (d && d.identity) {
+            document.getElementById('inpNama').value = d.identity.nama || '';
+            document.getElementById('inpNoPa').value = d.identity.noPa || '';
+            document.getElementById('inpAngkatan').value = d.identity.angkatan || '';
+            document.getElementById('inpProdi').value = d.identity.prodi || '';
+            document.getElementById('inpWa').value = d.identity.wa || '';
+            document.getElementById('inpPengalaman').value = d.identity.pengalaman || '';
+            state.identity = d.identity;
+          }
+          if (d && d.choices) {
+            document.getElementById('selPil1').value = d.choices.pilihan1 || '';
+            document.getElementById('inpAlasan1').value = d.choices.alasan1 || '';
+            document.getElementById('selPil2').value = d.choices.pilihan2 || '';
+            document.getElementById('inpAlasan2').value = d.choices.alasan2 || '';
+            document.getElementById('selPil3').value = d.choices.pilihan3 || '';
+            document.getElementById('inpAlasan3').value = d.choices.alasan3 || '';
+            syncPositionDropdowns(null);
+            state.choices = d.choices;
+          }
+          if (d && d.sessionId) state.sessionId = d.sessionId;
+          if (d && Array.isArray(d.answers) && d.answers.length === QUESTIONS.length) state.answers = d.answers;
+          if (d && Array.isArray(d.optionOrders) && d.optionOrders.length === QUESTIONS.length) state.optionOrders = d.optionOrders;
+          if (d && typeof d.currentQ === 'number') state.currentQ = Math.max(0, Math.min(QUESTIONS.length - 1, d.currentQ));
+
+          if (d && d.currentStep === 2) {
+            state.currentStep = 2;
+            document.getElementById('step1').classList.add('hidden');
+            document.getElementById('step2').classList.remove('hidden');
+            setStepIndicator(2);
+            showToast('Progres pengisian sebelumnya dipulihkan otomatis.');
+          } else if (d && d.currentStep === 3) {
+            state.currentStep = 3;
+            document.getElementById('step1').classList.add('hidden');
+            document.getElementById('step3').classList.remove('hidden');
+            setStepIndicator(3);
+            renderQuestion();
+            showToast('Progres tes sebelumnya dipulihkan otomatis.');
+          }
+        }
+      } catch (e) {}
 
       if (window.location.hash === '#admin') openAdminView();
       if (window.lucide) lucide.createIcons();
